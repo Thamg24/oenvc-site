@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scope 3 calculator</title>
+<meta name="claude:search" content="A free Scope 3 emissions calculator covering all 15 GHG Protocol value chain categories. You add spend, activity or supplier data in each category, pick a calculation method and emission factor, and see per-category and total results in tonnes CO2-e. Dark green survey-map style with a category bar chart, built for Australian AASB S2 climate reporting, with every factor's public source listed and editable.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1713);--ink:light-dark(#101418,#e9efe9);--mut:light-dark(#4a5a52,#a9b8ae);
+--line:light-dark(#d9e2dc,#26362d);--panel:light-dark(#f4f7f4,#132019);--field:light-dark(#ffffff,#0f1a15);
+--green:#032b0f;--green2:#0b7a35;--on:#eaf3ec;--acc:#c9f27a;--accink:#14181a;--bar:light-dark(#1d5a40,#7cc49a);--bar2:light-dark(#9db9a8,#3f6a53);--warn:light-dark(#8a4b00,#ffcf7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+a{color:inherit}
+h1,h2,h3{line-height:1.08;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.top{background:var(--green);color:var(--on);position:relative;overflow:hidden}
+header.top svg.topo{position:absolute;inset:0;width:100%;height:100%;opacity:.22;pointer-events:none}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 0 0;font-weight:700;letter-spacing:.01em;position:relative}
+.brand a{text-decoration:none}
+.leaf{width:26px;height:26px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;padding:22px 0 30px;position:relative}
+.hero h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+.hero p.lede{color:#c9dccf;max-width:44ch;margin:12px 0 18px}
+.total{display:inline-block;background:var(--acc);color:var(--accink);padding:14px 18px;border-radius:6px}
+.total b{display:block;font-size:clamp(34px,5vw,48px);line-height:1;font-weight:800}
+.total span{font-size:14px;font-weight:600}
+.split{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:15px;color:#d8e7dc}
+.split b{color:#fff}
+.mix{margin-top:16px;max-width:420px}
+.mixbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#0b2a1d}
+.mixbar i{display:block;height:100%}
+.mixkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#c9dccf;margin-top:6px}
+.mixkey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chart{background:rgba(0,0,0,.18);border-radius:8px;padding:14px 16px}
+.chart h2{font-size:15px;font-weight:700;margin-bottom:8px;color:#d8e7dc}
+.crow{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.2em;gap:8px;align-items:center;width:100%;background:none;border:0;color:inherit;font:inherit;font-size:13.5px;padding:3px 4px;border-radius:4px;cursor:pointer;text-align:left;min-height:30px}
+.crow:hover,.crow.on{background:rgba(255,255,255,.09)}
+.crow:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow .tr{height:12px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.crow .tr i{display:block;height:100%;background:#4fb874;border-radius:3px}
+.crow.on .tr i{background:var(--acc)}
+.crow .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.crow.nr .v{color:#9fb6a7;font-weight:500}
+.sep{font-size:12px;color:#9fb6a7;margin:8px 4px 2px;font-weight:600}
+section.settings{border-bottom:1px solid var(--line);background:var(--panel)}
+.sgrid{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;padding:16px 0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+label.f small{font-weight:500;color:var(--mut);font-size:13px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px}
+textarea{min-height:64px;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--bar);outline-offset:1px}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+button.b{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button.b.p{background:var(--green2);border-color:var(--green2);color:#fff}
+button.b:disabled{opacity:.45;cursor:default}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+main.wrap{display:block;padding-top:28px;padding-bottom:40px}
+.edhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;justify-content:space-between}
+.edhead h2{font-size:clamp(26px,3.4vw,36px);font-weight:800}
+.edhead .catn{font-size:14px;font-weight:700;color:var(--mut);margin-bottom:6px}
+.cattot{text-align:right}
+.cattot b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.cattot span{font-size:14px;color:var(--mut)}
+.cols{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:28px;margin-top:20px}
+.guide{background:var(--panel);border-radius:8px;padding:16px 18px;font-size:15px;align-self:start}
+.guide h3{font-size:16px;margin:0 0 6px}
+.guide p{margin:0 0 10px}
+.guide ul{margin:0 0 10px;padding-left:18px}
+.guide li{margin-bottom:4px}
+.status{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
+.status label.f{flex:1 1 220px}
+.rows{display:flex;flex-direction:column;gap:12px}
+.row{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.row .item{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:10px}
+.row .res{text-align:right;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;padding-bottom:8px;white-space:nowrap}
+.row .res small{display:block;font-size:12px;font-weight:600;color:var(--mut)}
+.row .meta{grid-column:1/-1;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.row .meta button{font:inherit;font-size:13px;background:none;border:0;color:var(--ink);text-decoration:underline;cursor:pointer;padding:6px 2px;min-height:32px}
+.row .meta .ovr{color:var(--warn);font-weight:600}
+.row .meta .w{color:var(--warn)}
+.row label.f{font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 7px;background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:18px;color:var(--mut)}
+.add{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.note{font-size:13px;color:var(--mut)}
+section.band{border-top:1px solid var(--line);padding:34px 0}
+section.band h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:10px}
+section.band p{max-width:78ch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:700;background:var(--panel)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin:14px 0 22px}
+.src{border:1px solid var(--line);border-radius:8px;padding:14px}
+.src h3{font-size:16px;margin-bottom:6px}
+.src p{font-size:14px;margin:0 0 8px}
+.facts{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.facts th{position:sticky;top:0}
+footer{background:var(--green);color:#c9dccf;padding:22px 0;font-size:14px}
+footer a{color:#fff}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--green);color:#fff;padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.sample{font-size:13px;color:#c9dccf;margin-top:10px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ .wrap{padding:0 16px}
+ .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .row .item{grid-template-columns:minmax(0,1fr)}
+ .row .res{grid-column:1/-1;text-align:left;padding:0}
+ .crow{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.6em}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+<svg class="topo" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true" id="topo"></svg>
+<div class="wrap">
+ <div class="brand"><a href="https://www.oenvc.com/" aria-label="OENVC home"><img src="data:image/png;base64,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" alt="OENVC" width="90" height="24" style="display:block"></a></div>
+ <div class="hero">
+  <div>
+   <h1>Scope 3 calculator</h1>
+   <p class="lede">Estimate your value chain emissions across all 15 GHG Protocol categories. Add spend, activity or supplier data, and every factor shows its public source.</p>
+   <div class="total"><b id="tTotal">0</b><span>t CO2-e, Scope 3 total</span></div>
+   <div class="split"><div>Upstream (1 to 8) <b id="tUp">0</b> t</div><div>Downstream (9 to 15) <b id="tDown">0</b> t</div><div>Largest <b id="tTop">none yet</b></div></div>
+   <div class="mix"><div class="mixbar" id="mixbar"></div><div class="mixkey" id="mixkey"></div></div>
+   <p class="sample" id="sampleNote" hidden>The numbers loaded now are sample data for a mid-size Victorian engineering firm. Use Clear all to start your own.</p>
+  </div>
+  <div class="chart"><h2>Tonnes CO2-e by category. Select one to edit it.</h2><div id="bars"></div></div>
+ </div>
+</div>
+</header>
+
+<section class="settings"><div class="wrap sgrid">
+ <label class="f">Organisation<input id="org" placeholder="Name for your copy"></label>
+ <label class="f">Reporting period<input id="period" placeholder="e.g. FY2026"></label>
+ <label class="f">USD per AUD 1 <small>for spend factors</small><input id="fx" class="num" inputmode="decimal" value="0.6947" style="width:9em"></label>
+ <label class="f">Price adjustment to 2022 <small>1 = no change</small><input id="adj" class="num" inputmode="decimal" value="1" style="width:9em"></label>
+ <div class="tools">
+  <button class="b" id="undo" type="button" disabled>Undo</button>
+  <button class="b" id="copy" type="button">Copy results</button>
+  <button class="b" id="sample" type="button">Load sample</button>
+  <button class="b" id="clear" type="button">Clear all</button>
+ </div>
+</div></section>
+
+<main class="wrap" id="editor"></main>
+
+<section class="band"><div class="wrap">
+ <h2>How the numbers are worked out</h2>
+ <p>Each line is quantity × emission factor. Activity lines use the factor's own unit, so litres, kWh, tonnes or tonne-km go straight in. Spend lines take Australian dollars, convert them to 2022 US dollars with the two settings above, then apply the US EPA factor, because those factors are per 2022 US dollar at purchaser prices. The default exchange rate is the ATO's 2022 calendar year average of 0.6947 USD per AUD 1. If your prices have risen since 2022, set the price adjustment below 1 (for example 0.9 for a 10% rise) so the spend reflects 2022 prices.</p>
+ <p>All three factor sources use 100-year global warming potentials from the IPCC's Fifth Assessment Report, so the results add up on one basis. Every factor can be changed on its line, and a changed factor is marked so you can see it later. Your entries stay in this browser only and are not sent anywhere.</p>
+ <p>The tool follows the GHG Protocol's Corporate Value Chain (Scope 3) Standard, which AASB S2 uses for Scope 3. Record a reason for each category you leave out, because AASB S2 reporters need to explain which categories they measured. These results are estimates for screening and planning. They are not assured figures, and spend-based results are the least precise. Swap them for supplier or activity data where a category matters.</p>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+ <h2>Emission factor sources</h2>
+ <div class="srcs" id="srcCards"></div>
+ <div class="facts scroll"><table class="stack" id="factTable"><thead><tr><th>Factor</th><th>Categories</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<footer><div class="wrap">A free tool from <a href="https://www.oenvc.com/">OENVC</a>. Check factors against each source's latest edition before you report.</div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const SRC={
+ nga:{name:"Australian National Greenhouse Accounts Factors 2026",short:"NGA 2026",by:"Department of Climate Change, Energy, the Environment and Water (DCCEEW), August 2026",url:"https://www.dcceew.gov.au/climate-change/publications/national-greenhouse-accounts-factors-2026",use:"Electricity (Table 1), fuels (Tables 5, 6, 8 and 9) and waste to landfill (Tables 15 and 16). Fuel factors per litre are the energy content (GJ/kL) times the kg CO2-e/GJ factor. Checked against the published NGA Factors 2026 document."},
+ epa:{name:"US EPA Supply Chain GHG Emission Factors v1.3",short:"EPA v1.3",by:"US Environmental Protection Agency, USEEIO model, updated July 2024",url:"https://catalog.data.gov/dataset/supply-chain-greenhouse-gas-emission-factors-v1-3-by-naics-6",use:"Spend-based factors in kg CO2-e per 2022 US dollar, purchaser price, including margins, by 2017 NAICS industry code. US economy averages, used here because Australia has no official public spend factor set."},
+ mfe:{name:"NZ Measuring Emissions Catalogue 2026",short:"MfE 2026",by:"New Zealand Ministry for the Environment",url:"https://measuringemissionsguide.environment.govt.nz/",use:"Air travel (with and without radiative forcing), hotel nights, cars, taxis, public transport and freight per tonne-km. Several of these come from the UK DESNZ 2025 conversion factors. Electric vehicle and electric rail factors reflect New Zealand's mostly renewable grid, so replace them for Australian use."},
+ usr:{name:"Your own factor",short:"Your factor",by:"Supplier data, an EPD or a life cycle study",url:"",use:"Supplier-specific lines start at zero or one and need your figure."}
+};
+const GRIDS=[["NSW","NSW and ACT",0.60,0.07],["VIC","Victoria",0.74,0.11],["QLD","Queensland",0.65,0.11],["SA","South Australia",0.21,0.03],["WAS","WA South West (SWIS)",0.45,0.10],["WAN","WA North West (NWIS)",0.56,0.09],["TAS","Tasmania",0.21,0.03],["NT","NT Darwin Katherine (DKIS)",0.55,0.13],["AUS","Australia, national average",0.59,0.10]];
+const GAS3=[["NSW","NSW and ACT",13.1],["VIC","Victoria",4],["QLD","Queensland",8.8],["SA","South Australia",10.7],["WA","Western Australia",4.1],["TAS","Tasmania (Victorian factor)",4],["NT","Northern Territory (WA factor)",4.1]];
+const CATS=[
+ [1,"Purchased goods and services","Cradle-to-gate emissions of everything you bought this year that isn't a capital good: materials, parts, consumables and services.",["Supplier-specific: the supplier's own product footprint or its emissions allocated to you.","Average-data: quantity bought (tonnes, units) × a cradle-to-gate factor, for example from an EPD.","Spend-based: amount spent × an industry factor per dollar. Quick, but the least precise."],"Start with spend from your accounts payable, sorted by supplier industry. Then replace the biggest lines with supplier or quantity data."],
+ [2,"Capital goods","Cradle-to-gate emissions of capital items bought this year: buildings, plant, vehicles, IT hardware.",["Supplier-specific or average-data, as for category 1.","Spend-based on capital expenditure by asset type."],"Report the full emissions in the year of purchase. Don't spread them over the asset's life the way depreciation does."],
+ [3,"Fuel- and energy-related activities","Upstream emissions from extracting, refining and transporting the fuels and electricity you used, plus electricity lost in the grid. Not already in your Scope 1 or 2.",["Average-data: the same litres, GJ and kWh you report for Scope 1 and 2 × the NGA Scope 3 factors."],"This is usually quick, because the activity data already exists in your Scope 1 and 2 inventory."],
+ [4,"Upstream transportation and distribution","Freight you pay for, both inbound from suppliers and outbound to customers, plus third-party warehousing.",["Distance-based: tonnes × km (tonne-km) × a mode factor.","Fuel-based: carrier's fuel use × a fuel factor.","Spend-based: freight spend × an industry factor."],"Ask your main freight carriers for tonne-km or fuel data. Many can supply it."],
+ [5,"Waste generated in operations","Disposal and treatment of waste from your sites by third parties.",["Waste-type-specific: tonnes by stream (food, paper, wood) × a landfill factor.","Average-data: tonnes of mixed waste × a mixed-stream factor.","Supplier-specific: your waste contractor's emissions data."],"Recycled material is counted at the collection and transport stage only (the GHG Protocol cut-off approach), so recycling lines start at zero."],
+ [6,"Business travel","Employee travel for work in vehicles you don't own or run: flights, rental cars, taxis, rail. Hotel nights can be included.",["Distance-based: passenger-km by mode and class.","Spend-based: travel spend × an industry factor."],"Your travel agent's report usually gives flight distances and class. Say whether your flight factors include radiative forcing."],
+ [7,"Employee commuting","Travel between home and work in vehicles you don't own. Working from home can be included.",["Distance-based: survey data on distance, mode and days worked.","Average-data: headcount × average commute distance."],"For working from home, estimate the extra kWh used at home and apply the grid factor for each state."],
+ [8,"Upstream leased assets","Energy use of assets you lease (offices, vehicles, equipment) that isn't already in your Scope 1 and 2.",["Asset-specific: metered energy × fuel or grid factor.","Average-data: floor area × an average energy intensity."],"Whether this applies depends on your consolidation approach. Under operational control, most leased offices are already in Scope 1 and 2."],
+ [9,"Downstream transportation and distribution","Transport and storage of your sold products that you don't pay for, through to the customer.",["Distance-based tonne-km, fuel-based or spend-based, as for category 4."],"If you pay for the outbound freight, it belongs in category 4 instead."],
+ [10,"Processing of sold products","Emissions from others processing your intermediate products before final use.",["Site-specific: the processor's energy data.","Average-data: tonnes processed × typical energy per tonne × a fuel or grid factor."],"Only relevant if you sell intermediate products, such as steel coil or chemicals."],
+ [11,"Use of sold products","Direct use-phase emissions over the expected lifetime of products sold this year: energy-using products, fuels you sell, and products that release greenhouse gases.",["Direct use-phase: units sold × lifetime energy use × grid or fuel factor.","Fuels sold: litres or GJ sold × the combustion (Scope 1) factor."],"Enter the total lifetime kWh or litres for all units sold this year, and record your lifetime and usage assumptions."],
+ [12,"End-of-life treatment of sold products","Disposal and treatment of your products and packaging at the end of their life.",["Waste-type-specific: tonnes sold by material × the expected treatment factor."],"Use the weight of products and packaging sold this year and the likely disposal route in your market."],
+ [13,"Downstream leased assets","Energy use of assets you own and lease to others, if not already in your Scope 1 and 2.",["Asset-specific: tenant energy × fuel or grid factor.","Average-data: floor area × an average energy intensity."],"Common for property owners and equipment lessors."],
+ [14,"Franchises","Scope 1 and 2 emissions of your franchisees, reported by the franchisor.",["Franchise-specific: each franchisee's energy or reported emissions.","Average-data: number of sites × average energy use."],"Only applies if you operate a franchise network."],
+ [15,"Investments","Your share of the emissions of companies and projects you invest in or lend to.",["Investment-specific: investee Scope 1 and 2 × your attribution share (outstanding amount ÷ enterprise value including cash, as in the PCAF standard)."],"Mostly relevant to banks, insurers and investors. Shares and loans held for normal business may be immaterial."]
+];
+const cs=(...a)=>a;
+const I=[];
+const add=(o)=>I.push(o);
+// spend (EPA v1.3, with margins)
+[["331110","Iron and steel mills",0.787,cs(1,2)],["327310","Cement manufacturing",3.924,cs(1)],["327320","Ready-mix concrete",0.606,cs(1,2)],["325211","Plastics material and resin",1.045,cs(1)],["322121","Paper mills",0.649,cs(1)],["332710","Machine shops (machined parts)",0.278,cs(1,2)],["335311","Transformers and switchgear",0.133,cs(1,2)],["334111","Computers and IT hardware",0.058,cs(1,2)],["336510","Railway rolling stock",0.444,cs(1,2)],["336111","Motor vehicles",0.24,cs(2)],["333120","Construction machinery",0.228,cs(2)],["236220","Commercial building construction",0.224,cs(2)],["238210","Electrical contractors",0.221,cs(1,2)],["532412","Plant and equipment hire",0.106,cs(1)],["811310","Machinery repair and maintenance",0.136,cs(1)],["541330","Engineering services",0.103,cs(1)],["541611","Management consulting",0.078,cs(1)],["541512","IT services and software",0.089,cs(1)],["518210","Data hosting and cloud",0.093,cs(1)],["541110","Legal services",0.041,cs(1)],["541211","Accounting services",0.054,cs(1)],["541810","Advertising",0.085,cs(1)],["561320","Labour hire and temp staff",0.051,cs(1)],["561612","Security services",0.074,cs(1)],["611430","Training",0.108,cs(1)],["524126","Insurance",0.033,cs(1)],["531120","Office and building leases (rent)",0.246,cs(1)],["484121","Road freight",0.595,cs(4,9)],["482111","Rail freight",0.466,cs(4,9)],["483111","Sea freight",0.816,cs(4,9)],["492110","Couriers and express delivery",0.303,cs(4,9)],["562111","Waste collection",0.988,cs(5)],["562212","Landfill services",0.988,cs(5)],["481111","Air travel",0.644,cs(6)],["721110","Hotels",0.145,cs(6)],["722511","Restaurants and meals",0.194,cs(6)]
+].forEach(([c,n,f,k])=>add({id:"sp"+c,g:"Spend-based (A$ spent)",n:n+" ("+c+")",u:"A$",f,fu:"kg per 2022 US$",m:"spend",s:"epa",c:k,spend:1}));
+// electricity
+GRIDS.forEach(([k,n,s2,s3])=>{
+ add({id:"e2"+k,g:"Electricity, grid (kWh)",n:"Electricity, "+n,u:"kWh",f:s2,fu:"kg per kWh (Scope 2)",m:"avg",s:"nga",c:[7,8,10,11,13,14]});
+ add({id:"e3"+k,g:"Electricity upstream and losses (kWh)",n:"Electricity, "+n+", upstream and losses",u:"kWh",f:s3,fu:"kg per kWh (Scope 3)",m:"avg",s:"nga",c:[3]});
+});
+// fuels: kg per litre = GJ/kL * kg/GJ / 1000
+const L=(ec,ef)=>+(ec*ef/1000).toFixed(5);
+add({id:"f1dsl",g:"Fuel burnt (Scope 1 factor)",n:"Diesel, stationary or equipment",u:"L",f:L(38.6,70.2),fu:"kg per L",m:"avg",s:"nga",c:[8,10,11,13,14],d:"38.6 GJ/kL × 70.2 kg/GJ"});
+add({id:"f1dslv",g:"Fuel burnt (Scope 1 factor)",n:"Diesel, cars and light commercial",u:"L",f:L(38.6,70.41),fu:"kg per L",m:"avg",s:"nga",c:[6,7,8,9,4,11,13,14],d:"38.6 GJ/kL × 70.41 kg/GJ"});
+add({id:"f1dslh",g:"Fuel burnt (Scope 1 factor)",n:"Diesel, heavy vehicles (Euro IV or later)",u:"L",f:L(38.6,70.37),fu:"kg per L",m:"avg",s:"nga",c:[4,9,8,13,14],d:"38.6 GJ/kL × 70.37 kg/GJ"});
+add({id:"f1pet",g:"Fuel burnt (Scope 1 factor)",n:"Petrol, cars and light commercial",u:"L",f:L(34.2,67.62),fu:"kg per L",m:"avg",s:"nga",c:[6,7,8,11,13,14],d:"34.2 GJ/kL × 67.62 kg/GJ"});
+add({id:"f1lpg",g:"Fuel burnt (Scope 1 factor)",n:"LPG, stationary",u:"L",f:L(25.7,60.6),fu:"kg per L",m:"avg",s:"nga",c:[8,10,11,13,14],d:"25.7 GJ/kL × 60.6 kg/GJ"});
+add({id:"f1gas",g:"Fuel burnt (Scope 1 factor)",n:"Natural gas, pipeline",u:"GJ",f:51.53,fu:"kg per GJ",m:"avg",s:"nga",c:[8,10,11,13,14]});
+add({id:"f3dsl",g:"Fuel upstream (Scope 3 factor)",n:"Diesel, upstream",u:"L",f:L(38.6,17.3),fu:"kg per L",m:"avg",s:"nga",c:[3],d:"38.6 GJ/kL × 17.3 kg/GJ"});
+add({id:"f3pet",g:"Fuel upstream (Scope 3 factor)",n:"Petrol, upstream",u:"L",f:L(34.2,17.2),fu:"kg per L",m:"avg",s:"nga",c:[3],d:"34.2 GJ/kL × 17.2 kg/GJ"});
+add({id:"f3lpg",g:"Fuel upstream (Scope 3 factor)",n:"LPG, upstream",u:"L",f:L(25.7,20.2),fu:"kg per L",m:"avg",s:"nga",c:[3],d:"25.7 GJ/kL × 20.2 kg/GJ"});
+GAS3.forEach(([k,n,f])=>add({id:"g3"+k,g:"Fuel upstream (Scope 3 factor)",n:"Natural gas, upstream, "+n+(k==="TAS"||k==="NT"?"":" (metro)"),u:"GJ",f,fu:"kg per GJ",m:"avg",s:"nga",c:[3],z:k==="TAS"||k==="NT"?"NGA keeps this state's factor confidential and suggests using the "+(k==="TAS"?"Victorian":"Western Australian")+" one.":"Outside metro areas, NSW and ACT use 14.0, Queensland 7.9, South Australia 10.6 and WA 4.0."}));
+// waste (t CO2-e per t -> kg per t)
+[["wmsw","Mixed municipal solid waste",1.5],["wci","Mixed commercial and industrial waste",1.2],["wcd","Mixed construction and demolition waste",0.2],["wfood","Food",2.1],["wpap","Paper and cardboard",3.3],["wgar","Garden and green",1.6],["wwood","Wood",0.7],["wtex","Textiles",2.0],["wsl","Sludge",0.4],["wnap","Nappies",2.0],["wrub","Rubber and leather",3.3],["winert","Inert (concrete, metal, plastics, glass)",0]
+].forEach(([id,n,f])=>add({id,g:"Waste to landfill (tonnes)",n:n+" to landfill",u:"t",f:f*1000,fu:"kg per t",m:"avg",s:"nga",c:[5,12],z:f===0?"NGA gives no landfill factor for inert waste, so it counts as zero.":""}));
+add({id:"wrec",g:"Waste to landfill (tonnes)",n:"Recycled (cut-off approach)",u:"t",f:0,fu:"kg per t",m:"avg",s:"usr",c:[5,12],z:"Recycling counts only the collection and transport. Add a factor from your contractor if you have one."});
+// travel
+[["adom","Domestic flight, average",0.196964],["ashe","Short-haul international (under 3,700 km), economy",0.12576],["ashb","Short-haul international, business",0.18863],["ashv","Short-haul international, average",0.12786],["alhe","Long-haul international (over 3,700 km), economy",0.11704],["alhp","Long-haul international, premium economy",0.18725],["alhb","Long-haul international, business",0.33939],["alhf","Long-haul international, first",0.46814],["alhv","Long-haul international, average",0.15282]
+].forEach(([id,n,f])=>add({id,g:"Flights, with radiative forcing (passenger-km)",n,u:"passenger-km",f,fu:"kg per passenger-km",m:"avg",s:"mfe",c:[6,7]}));
+[["xdom","Domestic flight, average",0.115861],["xshe","Short-haul international, economy",0.07435],["xshb","Short-haul international, business",0.11152],["xshv","Short-haul international, average",0.07559],["xlhe","Long-haul international, economy",0.06926],["xlhp","Long-haul international, premium economy",0.1108],["xlhb","Long-haul international, business",0.20082],["xlhf","Long-haul international, first",0.27701]
+].forEach(([id,n,f])=>add({id,g:"Flights, without radiative forcing (passenger-km)",n,u:"passenger-km",f,fu:"kg per passenger-km",m:"avg",s:"mfe",c:[6]}));
+[["hAU","Australia",29.9039],["hNZ","New Zealand",8.33691],["hCN","China",41.9961],["hJP","Japan",30.1141],["hDE","Germany",13.5052],["hFR","France",6.99968],["hCA","Canada",9.99379]
+].forEach(([id,n,f])=>add({id,g:"Hotel nights",n:"Hotel, "+n,u:"room nights",f,fu:"kg per room night",m:"avg",s:"mfe",c:[6]}));
+[["cpet","Car, petrol",0.241592],["cdsl","Car, diesel",0.263537],["chyb","Car, petrol hybrid",0.190731],["cbev","Car, battery electric (NZ grid)",0.0203526,"Uses New Zealand's grid. For Australia, use kWh charged × your state's grid factor instead."],["crent","Rental car, petrol",0.18103],["ctaxi","Taxi or rideshare",0.159006]
+].forEach(([id,n,f,z])=>add({id,g:"Road travel (vehicle-km)",n,u:"km",f,fu:"kg per km",m:"avg",s:"mfe",c:[6,7],z:z||""}));
+[["pbus","Bus, diesel",0.168496,""],["pbusa","Bus, average",0.144925,""],["prail","Metro rail, average (NZ grid)",0.0270397,"Mostly electric trains on New Zealand's grid, so it understates Australian electric rail. Replace it if you have a local figure."],["pferry","Ferry, average",0.661724,""]
+].forEach(([id,n,f,z])=>add({id,g:"Public transport (passenger-km)",n,u:"passenger-km",f,fu:"kg per passenger-km",m:"avg",s:"mfe",c:[6,7],z}));
+// freight
+[["trd","Road freight, all trucks",0.135,""],["trl","Rail freight",0.0272117,"New Zealand rail freight average."],["tcc","Coastal shipping, containers",0.046,""],["tcs","International container ship",0.01612,""],["tbk","International bulk carrier",0.00353,""],["tgc","International general cargo ship",0.01321,""],["tad","Air freight, domestic (with radiative forcing)",4.60397,""],["tas","Air freight, short-haul international (with radiative forcing)",1.27835,""],["tal","Air freight, long-haul international (with radiative forcing)",0.89939,""]
+].forEach(([id,n,f,z])=>add({id,g:"Freight (tonne-km)",n,u:"tonne-km",f,fu:"kg per tonne-km",m:"avg",s:"mfe",c:[4,9],z}));
+// supplier specific + custom + PCAF
+const ALL=CATS.map(c=>c[0]);
+add({id:"supT",g:"Supplier-specific",n:"Supplier-reported emissions allocated to you",u:"t CO2-e",f:1,fu:"t per t (leave at 1)",k:1000,m:"sup",s:"usr",c:ALL.filter(x=>x!==15)});
+add({id:"supU",g:"Supplier-specific",n:"Supplier product footprint (per unit, EPD)",u:"units",f:0,fu:"kg per unit",m:"sup",s:"usr",c:ALL.filter(x=>x!==15)});
+add({id:"pcaf",g:"Investment-specific",n:"Investee Scope 1 and 2 × your share (PCAF)",u:"investee t CO2-e",f:1,fu:"your share, 0 to 1",k:1000,m:"sup",s:"usr",c:[15],z:"Your share is the amount you've invested or lent ÷ the investee's enterprise value including cash."});
+add({id:"cust",g:"Your own factor",n:"Custom activity factor",u:"units",f:0,fu:"kg per unit",m:"avg",s:"usr",c:ALL});
+const BY=Object.fromEntries(I.map(i=>[i.id,i]));
+const MT={spend:["Spend-based","#d9b23a"],avg:["Activity or average-data","#8fd0a8"],sup:["Supplier or investment-specific","#ffffff"]};
+
+// ---------- state ----------
+const KEY="oenvc-scope3-v1";
+let st,hist=[],sel=1,uid=1;
+const blank=()=>({org:"",period:"",fx:0.6947,adj:1,rows:[],cat:Object.fromEntries(ALL.map(c=>[c,{s:"",r:""}])),sample:false});
+const SAMPLE=()=>{const s=blank();s.sample=true;s.org="Sample engineering firm";s.period="FY2026";
+ const r=(cat,item,qty)=>s.rows.push({id:uid++,cat,item,qty,f:null,note:""});
+ r(1,"sp541330",1200000);r(1,"sp331110",850000);r(1,"sp541512",300000);r(1,"supT",120);
+ r(2,"sp334111",180000);r(2,"sp333120",400000);
+ r(3,"e3VIC",900000);r(3,"f3dsl",60000);r(3,"g3VIC",2500);
+ r(4,"trd",450000);r(4,"tcs",1200000);
+ r(5,"wci",85);r(5,"wfood",6);r(5,"wrec",22);
+ r(6,"alhe",180000);r(6,"adom",95000);r(6,"hAU",320);
+ r(7,"cpet",410000);r(7,"pbus",60000);r(7,"e2VIC",18000);
+ Object.assign(s.cat[8],{s:"nr",r:"Leased offices are under operational control and already in Scope 1 and 2."});
+ Object.assign(s.cat[10],{s:"nr",r:"We sell services, not intermediate products."});
+ Object.assign(s.cat[14],{s:"nr",r:"No franchises."});
+ Object.assign(s.cat[15],{s:"nr",r:"No investments beyond normal business banking."});
+ return s};
+const num=v=>{const n=parseFloat(String(v).replace(/[, ]/g,""));return isFinite(n)?n:0};
+const fac=r=>r.f==null?BY[r.item].f:r.f;
+const kg=r=>{const it=BY[r.item];if(!it)return 0;const q=num(r.qty),f=num(fac(r));return it.spend?q*num(st.fx)*num(st.adj)*f:q*f*(it.k||1)};
+const tOf=c=>st.rows.filter(r=>r.cat===c).reduce((a,r)=>a+kg(r),0)/1000;
+const fmt=t=>{const a=Math.abs(t);return a===0?"0":a<10?t.toLocaleString("en-AU",{maximumFractionDigits:2}):t.toLocaleString("en-AU",{maximumFractionDigits:0})};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const push=()=>{hist.push(JSON.stringify(st));if(hist.length>40)hist.shift();$("undo").disabled=false};
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1800)};
+
+// ---------- render ----------
+function summary(){
+ const tot=ALL.map(c=>[c,tOf(c)]);const all=tot.reduce((a,x)=>a+x[1],0);
+ $("tTotal").textContent=fmt(all);
+ $("tUp").textContent=fmt(tot.filter(x=>x[0]<=8).reduce((a,x)=>a+x[1],0));
+ $("tDown").textContent=fmt(tot.filter(x=>x[0]>8).reduce((a,x)=>a+x[1],0));
+ const top=tot.slice().sort((a,b)=>b[1]-a[1])[0];
+ $("tTop").textContent=top&&top[1]>0?"category "+top[0]+", "+Math.round(top[1]/all*100)+"%":"none yet";
+ const mx=Math.max(...tot.map(x=>x[1]),0.0001);
+ $("bars").innerHTML=tot.map(([c,t],i)=>{const cs=st.cat[c].s;const lab=cs==="nr"&&t===0?"not relevant":cs!=="nr"&&t===0&&!st.rows.some(r=>r.cat===c)?"to do":fmt(t);
+  return (i===0?'<div class="sep">Upstream</div>':i===8?'<div class="sep">Downstream</div>':"")+`<button type="button" class="crow${c===sel?" on":""}${t===0?" nr":""}" data-c="${c}" aria-pressed="${c===sel}"><span class="nm">${c}. ${esc(CATS[c-1][1])}</span><span class="tr"><i style="width:${(t/mx*100).toFixed(1)}%"></i></span><span class="v">${lab}</span></button>`}).join("");
+ const m={spend:0,avg:0,sup:0};st.rows.forEach(r=>{const it=BY[r.item];if(it)m[it.m]+=kg(r)});const ms=m.spend+m.avg+m.sup;
+ $("mixbar").innerHTML=ms?Object.keys(m).map(k=>`<i style="width:${(m[k]/ms*100).toFixed(1)}%;background:${MT[k][1]}"></i>`).join(""):"";
+ $("mixkey").innerHTML=ms?Object.keys(m).map(k=>`<span><i style="background:${MT[k][1]}"></i>${MT[k][0]} ${Math.round(m[k]/ms*100)}%</span>`).join(""):"<span>Method mix shows here once you add data.</span>";
+ $("sampleNote").hidden=!st.sample;
+}
+function opts(cat,cur){
+ const groups={};I.filter(i=>i.c.includes(cat)).forEach(i=>(groups[i.g]=groups[i.g]||[]).push(i));
+ return Object.entries(groups).map(([g,l])=>`<optgroup label="${esc(g)}">${l.map(i=>`<option value="${i.id}"${i.id===cur?" selected":""}>${esc(i.n)}</option>`).join("")}</optgroup>`).join("");
+}
+function rowHTML(r){
+ const it=BY[r.item],ov=r.f!=null&&num(r.f)!==it.f,t=kg(r)/1000;
+ const warn=(it.s==="usr"&&num(fac(r))===0&&num(r.qty)>0)?'<span class="w">Add your factor to get a result.</span>':"";
+ return `<div class="row" data-id="${r.id}">
+ <div class="item"><span class="tag" style="align-self:center;justify-self:start">${MT[it.m][0]}</span><label class="f">Factor<select id="it${r.id}" data-k="item">${opts(r.cat,r.item)}</select></label></div>
+ <label class="f">Quantity (${esc(it.u)})<input id="q${r.id}" data-k="qty" class="num" inputmode="decimal" value="${esc(r.qty)}"></label>
+ <label class="f">${esc(it.fu)}<input id="fv${r.id}" data-k="f" class="num" inputmode="decimal" value="${esc(fac(r))}"></label>
+ <label class="f">Note<input id="n${r.id}" data-k="note" value="${esc(r.note)}" placeholder="Source of data"></label>
+ <div class="res"><span data-res>${fmt(t)}</span><small>t CO2-e</small></div>
+ <div class="meta"><span>${esc(SRC[it.s].short)}${it.d?", "+esc(it.d):""}${it.spend?", A$ × "+esc(st.fx)+" × "+esc(st.adj)+" × factor":""}</span>${ov?'<span class="ovr">Factor changed from '+esc(it.f)+'</span><button type="button" data-a="reset">Reset factor</button>':""}${it.z?"<span>"+esc(it.z)+"</span>":""}${warn}<button type="button" data-a="del">Remove line</button></div></div>`;
+}
+function editor(){
+ const c=CATS[sel-1],cs=st.cat[sel],rows=st.rows.filter(r=>r.cat===sel);
+ $("editor").innerHTML=`<div class="edhead"><div><div class="catn">Category ${sel} of 15, ${sel<=8?"upstream":"downstream"}</div><h2>${esc(c[1])}</h2></div><div class="cattot"><b id="catT">${fmt(tOf(sel))}</b><span>t CO2-e in this category</span></div></div>
+ <div class="cols"><div>
+  <div class="status"><label class="f">Status<select id="cs${sel}" data-k="cs"><option value=""${cs.s===""?" selected":""}>Included</option><option value="nr"${cs.s==="nr"?" selected":""}>Not relevant</option><option value="todo"${cs.s==="todo"?" selected":""}>Not yet estimated</option></select></label><label class="f">Reason or assumptions<input id="cr${sel}" data-k="cr" value="${esc(cs.r)}" placeholder="Why it's excluded, or key assumptions"></label></div>
+  <div class="rows" id="rows">${rows.length?rows.map(rowHTML).join(""):'<div class="empty">No lines yet. Add one below, or mark the category not relevant with a reason.</div>'}</div>
+  <div class="add"><button class="b p" type="button" data-a="addfirst">Add a line</button>${sel>1?`<button class="b" type="button" data-a="prev">Previous category</button>`:""}${sel<15?`<button class="b" type="button" data-a="next">Next category</button>`:""}</div>
+ </div><aside class="guide"><h3>What's included</h3><p>${esc(c[2])}</p><h3>Common methods</h3><ul>${c[3].map(x=>"<li>"+esc(x)+"</li>").join("")}</ul><h3>Tip</h3><p>${esc(c[4])}</p></aside></div>`;
+}
+function facts(){
+ $("srcCards").innerHTML=["nga","epa","mfe"].map(k=>{const s=SRC[k];return `<div class="src"><h3>${esc(s.name)}</h3><p>${esc(s.by)}.</p><p>${esc(s.use)}</p><a href="${s.url}">Open the source</a></div>`}).join("");
+ $("factTable").tBodies[0].innerHTML=I.filter(i=>i.s!=="usr").map(i=>`<tr><td>${esc(i.n)}</td><td>${i.c.join(", ")}</td><td class="n">${i.u==="t"&&!i.k?esc(i.f/1000):esc(i.f)}</td><td>${i.u==="t"&&!i.k?"t CO2-e per t":esc(i.fu)}</td><td>${esc(SRC[i.s].short)}</td></tr>`).join("");
+}
+function settings(){$("org").value=st.org;$("period").value=st.period;$("fx").value=st.fx;$("adj").value=st.adj}
+function all(){settings();summary();editor()}
+function refreshRow(id){const r=st.rows.find(x=>x.id===id);const el=document.querySelector(`.row[data-id="${id}"] [data-res]`);if(r&&el)el.textContent=fmt(kg(r)/1000);$("catT").textContent=fmt(tOf(sel));summary()}
+
+// ---------- events ----------
+$("bars").addEventListener("click",e=>{const b=e.target.closest(".crow");if(!b)return;sel=+b.dataset.c;summary();editor();if(innerWidth<900)$("editor").scrollIntoView({block:"start"})});
+$("editor").addEventListener("input",e=>{
+ const k=e.target.dataset.k;if(!k)return;
+ if(k==="cs"||k==="cr"){st.cat[sel][k==="cs"?"s":"r"]=e.target.value;if(k==="cs")summary();save();return}
+ const rowEl=e.target.closest(".row");if(!rowEl)return;const id=+rowEl.dataset.id,r=st.rows.find(x=>x.id===id);if(!r)return;
+ if(k==="item"){push();r.item=e.target.value;r.f=null;save();editor();summary();return}
+ if(k==="f"){r.f=e.target.value===""?null:e.target.value}else r[k]=e.target.value;
+ st.sample=false;save();refreshRow(id);
+});
+$("editor").addEventListener("change",e=>{if(e.target.dataset.k==="f"){editor();}});
+$("editor").addEventListener("click",e=>{
+ const a=e.target.dataset.a;if(!a)return;
+ if(a==="addfirst"){push();const def=I.find(i=>i.c.includes(sel)&&(sel===15?i.id==="pcaf":true));const nid=uid++;st.rows.push({id:nid,cat:sel,item:def.id,qty:"",f:null,note:""});if(st.cat[sel].s==="nr")st.cat[sel].s="";save();editor();summary();$("it"+nid)?.focus();return}
+ if(a==="prev"||a==="next"){sel+=a==="next"?1:-1;summary();editor();$("editor").scrollIntoView({block:"start"});return}
+ const id=+e.target.closest(".row")?.dataset.id;
+ if(a==="del"){push();st.rows=st.rows.filter(r=>r.id!==id);save();editor();summary();toast("Line removed. Undo brings it back.")}
+ if(a==="reset"){push();const r=st.rows.find(x=>x.id===id);if(r)r.f=null;save();editor();summary()}
+});
+["org","period","fx","adj"].forEach(k=>$(k).addEventListener("input",e=>{st[k]=k==="fx"||k==="adj"?e.target.value:e.target.value;save();if(k==="fx"||k==="adj"){summary();editor()}}));
+$("undo").onclick=()=>{const p=hist.pop();if(!p)return;st=JSON.parse(p);uid=Math.max(0,...st.rows.map(r=>r.id))+1;save();all();$("undo").disabled=!hist.length};
+$("sample").onclick=()=>{push();st=SAMPLE();save();all();toast("Sample data loaded.")};
+$("clear").onclick=()=>{push();st=blank();save();sel=1;all();toast("Cleared. Undo brings it back.")};
+$("copy").onclick=()=>{
+ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const lines=[["Organisation",st.org],["Reporting period",st.period],["USD per AUD",st.fx],["Price adjustment to 2022",st.adj],[]].map(r=>r.map(q).join(","));
+ lines.push(["Category","Category name","Status","Reason or assumptions","Factor","Method","Quantity","Unit","Factor value","Factor unit","Factor changed","Source","t CO2-e","Note"].map(q).join(","));
+ CATS.forEach(c=>{const rs=st.rows.filter(r=>r.cat===c[0]);const cs=st.cat[c[0]];const stl={"":"Included",nr:"Not relevant",todo:"Not yet estimated"}[cs.s];
+  if(!rs.length)lines.push([c[0],c[1],stl,cs.r,"","","","","","","","","0",""].map(q).join(","));
+  rs.forEach(r=>{const it=BY[r.item];lines.push([c[0],c[1],stl,cs.r,it.n,MT[it.m][0],num(r.qty),it.u,fac(r),it.fu,r.f!=null&&num(r.f)!==it.f?"yes":"no",SRC[it.s].name,(kg(r)/1000).toFixed(3),r.note].map(q).join(","))})});
+ lines.push(["Total","","","","","","","","","","","",(ALL.reduce((a,c)=>a+tOf(c),0)).toFixed(3),""].map(q).join(","));
+ const txt=lines.join("\n");
+ if(!navigator.clipboard){toast("Your browser blocked copying here.");return}
+ navigator.clipboard.writeText(txt).then(()=>toast("Results copied. Paste them into a spreadsheet."),()=>toast("Your browser blocked copying here."));
+};
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="z"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("undo").click()}});
+addEventListener("claude:export",e=>e.detail.setRows("#factTable",I.filter(i=>i.s!=="usr").map(i=>({Factor:i.n,Categories:i.c.join(", "),Value:String(i.f),Unit:i.fu,Source:SRC[i.s].name}))));
+
+// topographic lines in the header
+(()=>{const svg=$("topo");let p="";for(let k=0;k<11;k++){let d="";for(let x=0;x<=1200;x+=24){const y=40+k*46+Math.sin(x/170+k*.7)*22+Math.sin(x/61+k*1.9)*7;d+=(x?"L":"M")+x+" "+y.toFixed(1)}p+=`<path d="${d}" fill="none" stroke="#cfe8d6" stroke-width="1.2"/>`}svg.innerHTML=p})();
+
+// boot
+function start(data){
+ let s=data&&data.rows?data:null;
+ if(!s){try{s=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){s=null}}
+ st=s&&Array.isArray(s.rows)?Object.assign(blank(),s):SAMPLE();
+ ALL.forEach(c=>{st.cat[c]=st.cat[c]||{s:"",r:""}});
+ st.rows=st.rows.filter(r=>BY[r.item]);
+ uid=Math.max(0,...st.rows.map(r=>r.id))+1;
+ facts();all();
+}
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>

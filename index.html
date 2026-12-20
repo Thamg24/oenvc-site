@@ -333,16 +333,27 @@ footer{background:#01170a;color:#9fb0a4;padding:3.5rem 0 2.5rem;font-size:.875re
    isNew:    true adds a "New" tag and a link to it in the hero
    category: "Construction" or "Climate reporting" (filter groups, in GROUPS order)
    topic:    short label shown on the card after the group
-   art:      climate | offsets | noise | disclosure | approvals | ecp
+   art:      climate | offsets | noise | disclosure | approvals | ecp | scope3
    =================================================================== */
 const TOOLS = [
+  {
+    id: "scope3",
+    name: "Scope 3 Calculator",
+    category: "Climate reporting",
+    topic: "Emissions",
+    status: "live",
+    isNew: true,
+    art: "scope3",
+    url: "/scope3/",
+    summary: "Estimate value chain emissions across all 15 GHG Protocol categories with spend, activity or supplier data, and see every emission factor's source.",
+    tags: "Australia · AASB S2 · NGA Factors 2026"
+  },
   {
     id: "ecp",
     name: "Environmental Control Plan Builder",
     category: "Construction",
     topic: "Site controls",
     status: "live",
-    isNew: true,
     art: "ecp",
     url: "https://ecp.oenvc.com/",
     summary: "Outline a site on an aerial map, mark spill kits, drains, stockpiles and sensitive receivers, and print a two-page Environmental Control Plan with the controls that apply.",
@@ -676,6 +687,19 @@ const ART = {
     const well = (x,y) => { ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fillStyle=rgba(PAL.deep,1); ctx.fill(); };
     tri(...P(-.24,-.22)); tri(...P(.3,-.05)); sq(...P(.05,.26)); sq(...P(.34,.22)); well(...P(.18,-.27));
     if (W > 360){ chip(ctx, P(-.24,-.22)[0] + 14, P(-.24,-.22)[1] - 13, 'SK1'); chip(ctx, P(.34,.22)[0] + 12, P(.34,.22)[1] - 13, 'SD2'); }
+  },
+  scope3(ctx,W,H){
+    // fifteen value chain categories as horizontal bars, the largest picked out
+    const v = [.92,.34,.22,.28,.12,.18,.24,.06,.10,.04,.30,.08,.05,.03,.14];
+    const x0 = W*.1, x1 = W*.9, top = H*.12, gap = (H*.76)/v.length, h = Math.max(3, gap*.56);
+    ctx.strokeStyle = rgba(PAL.mid,.14); ctx.lineWidth = 1;
+    for (let k=0;k<=4;k++){ const x = x0 + (x1-x0)*k/4; ctx.beginPath(); ctx.moveTo(x,top-4); ctx.lineTo(x,top+gap*v.length); ctx.stroke(); }
+    v.forEach((f,i) => {
+      const y = top + i*gap, w = (x1-x0)*f;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y, w, h, h/2) : ctx.rect(x0, y, w, h);
+      ctx.fillStyle = i === 0 ? rgba(PAL.lime, 1) : rgba(mix(PAL.mid, PAL.deep, i/15), i < 8 ? .85 : .55); ctx.fill();
+    });
+    if (W > 360) chip(ctx, x0 + (x1-x0)*.92 - 150, top + gap*1.6, 'Purchased goods');
   },
   approvals(ctx,W,H){
     const n = makeNoise(3), cols = 7, rows = 4, cw = W/cols, ch = H/rows;
